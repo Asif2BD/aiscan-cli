@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Sync the CLI from the Lovable project (source of truth) into this public repo.
+# Sync the CLI from the private source repo into this public repo.
 #
-#   Lovable  ->  Asif2BD/aisitescan (private)  ->  cli/  ->  this repo
+#   Asif2BD/aisitescan (private, source of truth)  ->  cli/  ->  this repo
 #
-# Lovable is where the CLI is actually edited; this repo is what npm points at.
+# aisitescan is where the CLI is actually edited; this repo is what npm points at.
 # Without this, the two silently drift and npm ships stale code with no error.
 #
 # Requires: SSH access to both repos (no tokens).
-# Usage:  ./scripts/sync-from-lovable.sh [--check]
+# Usage:  ./scripts/sync-from-upstream.sh [--check]
 #           --check  report drift and exit 1, change nothing (for CI/cron)
 
 set -euo pipefail
@@ -20,7 +20,7 @@ CHECK=0
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-echo "Fetching CLI from the Lovable project..."
+echo "Fetching CLI from Asif2BD/aisitescan..."
 git clone --depth 1 --quiet --filter=blob:none --sparse "$UPSTREAM" "$TMP/up"
 git -C "$TMP/up" sparse-checkout set cli >/dev/null
 
@@ -57,10 +57,10 @@ if [ "$DRIFT" -eq 0 ]; then echo "In sync — nothing to do."; exit 0; fi
 if [ "$CHECK" -eq 1 ]; then echo "OUT OF SYNC (run without --check to fix)"; exit 1; fi
 
 # The VERSION constant in the CLI must match package.json, or the publish
-# workflow and Lovable's own sync-cli.mjs will both reject it.
+# workflow and the source repo's sync-cli.mjs will both reject it.
 CV="$(grep -m1 '^const VERSION' "$HERE/bin/aiscan.mjs" | sed 's/.*"\(.*\)".*/\1/')"
 PV="$(node -p "require('$HERE/package.json').version")"
-[ "$CV" = "$PV" ] || { echo "error: VERSION $CV != package.json $PV — fix upstream in Lovable"; exit 1; }
+[ "$CV" = "$PV" ] || { echo "error: VERSION $CV != package.json $PV — fix upstream in aisitescan"; exit 1; }
 
 echo "Synced. Review, then: git add -A && git commit && git push"
 git -C "$HERE" --no-pager diff --stat
